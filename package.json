@@ -55,6 +55,9 @@
     "mobile:sync:android": "cross-env CHATBOX_BUILD_TARGET=mobile_app CHATBOX_BUILD_PLATFORM=android electron-vite build && pnpm run delete-sourcemaps && npx cap sync android",
     "mobile:ios": "pnpm run mobile:sync:ios && npx cap open ios",
     "mobile:android": "pnpm run mobile:sync:android && npx cap open android",
+    "mobile:android:assemble": "pnpm run mobile:sync:android && cd android && ./gradlew assembleCommunityDebug",
+    "mobile:android:assemble:all": "pnpm run mobile:sync:android && cd android && ./gradlew assembleCommunityDebug assemblePreviewDebug assembleDevDebug",
+    "mobile:android:assemble:release": "pnpm run mobile:sync:android && cd android && ./gradlew assembleCommunityRelease assemblePreviewRelease assembleDevRelease",
     "mobile:assets": "npx capacitor-assets generate --ios --android",
     "prepare": "node -e \"try { require('husky') } catch(e) { process.exit(0) }\" && husky || true",
     "translate": "i18next && node script/translate.mjs"
