@@ -1,0 +1,177 @@
+name: Android packages
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android.yml'
+      - '.erb/**'
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'electron.vite.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'src/renderer/**'
+      - 'src/shared/**'
+  push:
+    branches:
+      - main
+      - android-v1.20.3-multi-apk
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type for the Android artifacts'
+        required: true
+        default: release
+        type: choice
+        options:
+          - debug
+          - release
+          - both
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android APKs and bundles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # The renderer bundle is large. GitHub-hosted runners have enough memory
+      # for the full Vite/Rollup build; this keeps V8 from selecting a smaller
+      # default heap on a different runner image.
+      NODE_OPTIONS: --max-old-space-size=6144
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and sync mobile web assets
+        run: pnpm run mobile:sync:android
+
+      - name: Select Gradle tasks
+        id: tasks
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          BUILD_TYPE: ${{ inputs.build_type }}
+        run: |
+          set -euo pipefail
+
+          debug_tasks="assembleCommunityDebug assemblePreviewDebug assembleDevDebug"
+          release_tasks="assembleCommunityRelease assemblePreviewRelease assembleDevRelease bundleCommunityRelease bundlePreviewRelease bundleDevRelease"
+
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            tasks="$debug_tasks"
+            includes_release=false
+          elif [[ "$EVENT_NAME" == push && "$REF_TYPE" == tag ]]; then
+            tasks="$release_tasks"
+            includes_release=true
+          elif [[ "$BUILD_TYPE" == debug ]]; then
+            tasks="$debug_tasks"
+            includes_release=false
+          elif [[ "$BUILD_TYPE" == both ]]; then
+            tasks="$debug_tasks $release_tasks"
+            includes_release=true
+          else
+            # Manual runs default to release; branch pushes remain a fast debug
+            # validation while version tags produce release artifacts.
+            tasks="$release_tasks"
+            includes_release=true
+          fi
+
+          echo "gradle_tasks=$tasks" >> "$GITHUB_OUTPUT"
+          echo "includes_release=$includes_release" >> "$GITHUB_OUTPUT"
+          echo "Selected: $tasks"
+
+      - name: Decode release keystore
+        id: signing
+        if: steps.tasks.outputs.includes_release == 'true'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          keystore_path="$RUNNER_TEMP/chatbox-release.jks"
+
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            echo 'No Android signing keystore configured; release artifacts will be unsigned.'
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+          test -s "$keystore_path"
+          echo "path=$keystore_path" >> "$GITHUB_OUTPUT"
+          echo 'configured=true' >> "$GITHUB_OUTPUT"
+
+      - name: Build Android variants
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon --stacktrace ${{ steps.tasks.outputs.gradle_tasks }}
+
+      - name: List and checksum artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t artifacts < <(find android/app/build/outputs -type f \( -name '*.apk' -o -name '*.aab' \) | sort)
+          if (( ${#artifacts[@]} == 0 )); then
+            echo 'No Android artifacts were produced.' >&2
+            exit 1
+          fi
+          printf '%s\n' "${artifacts[@]}"
+          sha256sum "${artifacts[@]}" | tee android-artifacts.sha256
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatbox-android-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            android/app/build/outputs/apk/**/*.apk
+            android/app/build/outputs/bundle/**/*.aab
+            android-artifacts.sha256

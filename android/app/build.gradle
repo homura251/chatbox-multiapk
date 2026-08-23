@@ -29,6 +29,18 @@ def versionPart = { int index, int fallback ->
 }
 def chatboxVersionCode = versionPart(0, 1) * 1_000_000 + versionPart(1, 0) * 1_000 + versionPart(2, 0)
 
+// Release signing is deliberately opt-in. CI can provide these values through
+// environment variables without ever committing a keystore or its passwords.
+def releaseStoreFile = System.getenv('ANDROID_KEYSTORE_PATH')
+def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+def hasReleaseSigning = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it }
+
+if (!hasReleaseSigning) {
+    logger.lifecycle('Android release signing is not configured; release variants will be unsigned.')
+}
+
 android {
     namespace "app.chatboxai.chatbox"
     compileSdk rootProject.ext.compileSdkVersion
@@ -67,6 +79,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // A debug build must also coexist with the corresponding release
@@ -77,6 +100,9 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

@@ -113,6 +113,34 @@ android/app/build/outputs/apk/dev/release/
 
 当前工程没有提交私钥和 release signing 配置。用于分发的 APK 必须在本地或 CI 中配置签名；同一个 flavor 后续升级时必须继续使用同一个签名密钥。不要把 `.jks`、`.keystore` 或密码提交到仓库。
 
+## GitHub Actions CI/CD
+
+仓库包含 `.github/workflows/android.yml`，会在以下情况下自动构建 Android 产物：
+
+- Pull Request：构建三个 Debug APK，用于验证移动端 renderer 和 Android 工程。
+- 推送到 `main` 或 `android-v1.20.3-multi-apk`：构建三个 Debug APK。
+- 推送 `v*` 标签：构建三个 Release APK 和三个 AAB。
+- Actions 页面手动运行：可选择 `debug`、`release` 或 `both`。
+
+构建完成后，在对应 workflow run 的 **Artifacts** 中下载压缩包，里面包含 APK/AAB 和 `android-artifacts.sha256` 校验文件。GitHub-hosted runner 会提供完整 renderer 构建所需的内存；本地低内存机器不需要参与打包。
+
+### 配置 Release 签名
+
+未配置 Secrets 时，CI 仍会生成 Release 产物，但 APK 会带有 `-unsigned`，不能直接安装。要生成可分发、可升级的签名包，在仓库 **Settings → Secrets and variables → Actions** 中配置：
+
+- `ANDROID_KEYSTORE_BASE64`：keystore 的 Base64 内容
+- `ANDROID_KEY_ALIAS`：签名 alias
+- `ANDROID_KEY_PASSWORD`：alias 密码
+- `ANDROID_KEYSTORE_PASSWORD`：keystore 密码
+
+例如：
+
+```bash
+base64 -w 0 chatbox-release.jks
+```
+
+同一个 flavor 后续发布必须一直使用同一个 keystore 和 alias。私钥只放在 GitHub Actions Secrets 中，不要提交到 Git。Workflow 会从 `ANDROID_KEYSTORE_BASE64` 临时还原 keystore，并通过环境变量传给 Gradle；没有签名 Secrets 时自动回退为 unsigned 构建。
+
 ## 注意事项
 
 - `android/capacitor.settings.gradle` 会引用 `node_modules` 中的 Capacitor 插件；依赖安装后再打开 Android Studio。
