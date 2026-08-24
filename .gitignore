@@ -190,3 +190,12 @@ storybook-static
 .claude/worktrees/
 
 tmp-*.md
+
+# Locally downloaded GitHub Actions artifacts
+/actions-artifacts/
+
+# Local Android signing material
+/android-signing-credentials.txt
+/chatbox-release.base64
+*.jks
+*.keystore
