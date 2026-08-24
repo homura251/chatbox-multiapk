@@ -118,7 +118,7 @@ android/app/build/outputs/apk/dev/release/
 仓库包含 `.github/workflows/android.yml`，会在以下情况下自动构建 Android 产物：
 
 - Pull Request：构建三个 Debug APK，用于验证移动端 renderer 和 Android 工程。
-- 推送到 `main` 或 `android-v1.20.3-multi-apk`：构建三个 Debug APK。
+- 推送到 `main`：构建三个 Debug APK。
 - 推送 `v*` 标签：构建三个 Release APK 和三个 AAB。
 - Actions 页面手动运行：可选择 `debug`、`release` 或 `both`。
 
