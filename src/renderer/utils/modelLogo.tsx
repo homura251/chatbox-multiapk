@@ -42,6 +42,9 @@ interface ModelLogoConfig {
  * Order matters - more specific patterns should come first.
  */
 const modelLogoConfigs: ModelLogoConfig[] = [
+  // OpenAI Responses provider
+  { pattern: /^openai-responses$/i, icon: OpenAIMono, darkModeColor: '#fff' },
+
   // OpenAI models - black icon, needs white in dark mode
   { pattern: /\b(o1|o3|o4|gpt|chatgpt)/i, icon: OpenAIMono, darkModeColor: '#fff' },
 

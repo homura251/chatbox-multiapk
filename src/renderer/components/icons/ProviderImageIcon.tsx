@@ -1,9 +1,11 @@
 /// <reference types="vite/client" />
 
 import { Image } from '@mantine/core'
-import type { ModelProvider } from '@shared/types'
+import { ModelProviderEnum, type ModelProvider } from '@shared/types'
+import { useEffect, useState } from 'react'
 import { useProviders } from '@/hooks/useProviders'
 import CustomProviderIcon from '../CustomProviderIcon'
+import ProviderIcon from './ProviderIcon'
 
 // Use Vite's import.meta.glob to dynamically import all PNG files
 // Vite handles import.meta.glob at build time, even though TypeScript doesn't recognize it with commonjs module setting
@@ -24,25 +26,53 @@ export default function ProviderImageIcon(props: {
   size?: number
   provider: ModelProvider | string
   providerName?: string
+  isCustom?: boolean
+  iconUrl?: string
 }) {
-  const { className, size = 24, provider, providerName } = props
+  const { className, size = 24, provider, providerName, isCustom, iconUrl } = props
 
-  const {providers} = useProviders()
+  const { providers } = useProviders()
   const providerInfo = providers.find((p) => p.id === provider)
-  
-  if(providerInfo?.isCustom){
-    return providerInfo.iconUrl ? (
-      <Image w={size} h={size} src={providerInfo.iconUrl} alt={providerInfo.name} />
+  const custom = isCustom ?? providerInfo?.isCustom ?? false
+  const resolvedProviderName = providerName || providerInfo?.name || provider
+  const resolvedIconUrl = iconUrl ?? (providerInfo?.isCustom ? providerInfo.iconUrl : undefined)
+  const iconSrc = custom ? resolvedIconUrl : icons.find((icon) => icon.name === provider)?.src
+  const [imageFailed, setImageFailed] = useState(false)
+
+  useEffect(() => {
+    setImageFailed(false)
+  }, [iconSrc])
+
+  if (custom) {
+    return resolvedIconUrl && !imageFailed ? (
+      <Image
+        w={size}
+        h={size}
+        src={resolvedIconUrl}
+        alt={resolvedProviderName}
+        onError={() => setImageFailed(true)}
+      />
     ) : (
-      <CustomProviderIcon providerId={providerInfo.id} providerName={providerInfo.name} size={size} />
+      <CustomProviderIcon providerId={provider} providerName={resolvedProviderName} size={size} />
     )
   }
 
-  const iconSrc = icons.find((icon) => icon.name === provider)?.src
+  if (iconSrc && !imageFailed) {
+    return (
+      <Image
+        w={size}
+        h={size}
+        src={iconSrc}
+        className={className}
+        alt={`${resolvedProviderName} image icon`}
+        onError={() => setImageFailed(true)}
+      />
+    )
+  }
 
-  return iconSrc ? (
-    <Image w={size} h={size} src={iconSrc} className={className} alt={`${providerName || provider} image icon`} />
-  ) : providerName ? (
-    <CustomProviderIcon providerId={provider} providerName={providerName} size={size} />
-  ) : null
+  if (provider === ModelProviderEnum.Custom || providerInfo?.isCustom) {
+    return <CustomProviderIcon providerId={provider} providerName={resolvedProviderName} size={size} />
+  }
+
+  return <ProviderIcon provider={provider} providerName={resolvedProviderName} size={size} className={className} />
 }

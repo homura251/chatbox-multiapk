@@ -1,7 +1,56 @@
 import { type ModelProvider, ModelProviderEnum } from '@shared/types';
+import CustomProviderIcon from '../CustomProviderIcon'
+import { renderModelIcon } from '@/utils/modelLogo'
 
-export default function ProviderIcon(props: { className?: string; size?: number; provider: ModelProvider | string }) {
-  const { className, size = 24, provider } = props
+export default function ProviderIcon(props: {
+  className?: string
+  size?: number
+  provider: ModelProvider | string
+  providerName?: string
+}) {
+  const { className, size = 24, provider, providerName } = props
+
+  const modelIcon = renderModelIcon(provider, size)
+  if (modelIcon) {
+    return (
+      <span
+        className={className}
+        style={{
+          width: size,
+          height: size,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        }}
+      >
+        {modelIcon}
+      </span>
+    )
+  }
+
+  const hasProviderGlyph = [
+    ModelProviderEnum.ChatboxAI,
+    ModelProviderEnum.Azure,
+    ModelProviderEnum.ChatGLM6B,
+    ModelProviderEnum.Claude,
+    ModelProviderEnum.DeepSeek,
+    ModelProviderEnum.Gemini,
+    ModelProviderEnum.Groq,
+    ModelProviderEnum.LMStudio,
+    ModelProviderEnum.Ollama,
+    ModelProviderEnum.OpenAI,
+    ModelProviderEnum.Perplexity,
+    ModelProviderEnum.SiliconFlow,
+    ModelProviderEnum.OpenRouter,
+    ModelProviderEnum.MistralAI,
+    ModelProviderEnum.Bedrock,
+    ModelProviderEnum.XAI,
+  ].includes(provider as ModelProviderEnum)
+
+  if (!hasProviderGlyph) {
+    return <CustomProviderIcon providerId={provider} providerName={providerName || provider} size={size} />
+  }
 
   return (
     <svg

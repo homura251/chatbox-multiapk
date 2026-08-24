@@ -1,32 +1,18 @@
 /// <reference types="vite/client" />
 
-import { Button, Flex, Image, Indicator, ScrollArea, Stack, Text } from '@mantine/core'
+import { Button, Flex, Indicator, ScrollArea, Stack, Text } from '@mantine/core'
 import type { ProviderBaseInfo } from '@shared/types'
 import { IconChevronRight, IconFileImport, IconPlus } from '@tabler/icons-react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import CustomProviderIcon from '@/components/CustomProviderIcon'
 import Divider from '@/components/common/Divider'
+import ProviderImageIcon from '@/components/icons/ProviderImageIcon'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useProviders } from '@/hooks/useProviders'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import platform from '@/platform'
-
-// Use Vite's import.meta.glob to dynamically import all PNG files
-// Vite handles import.meta.glob at build time, even though TypeScript doesn't recognize it with commonjs module setting
-// @ts-ignore - import.meta.glob is a Vite feature
-const iconsModules = import.meta.glob<{ default: string }>('../../../static/icons/providers/*.png', { eager: true })
-
-const icons: { name: string; src: string }[] = Object.entries(iconsModules).map(([path, module]) => {
-  const filename = path.split('/').pop() || ''
-  const name = filename.replace('.png', '') // 获取图片名称（不含扩展名）
-  return {
-    name,
-    src: (module as { default: string }).default, // 获取图片路径
-  }
-})
 
 interface ProviderListProps {
   providers: ProviderBaseInfo[]
@@ -80,15 +66,13 @@ export function ProviderList({ providers, onAddProvider, onImportProvider, isImp
                   provider.id === providerId ? '' : 'hover:!bg-chatbox-background-gray-secondary'
                 )}
               >
-                {provider.isCustom ? (
-                  provider.iconUrl ? (
-                    <Image w={32} h={32} src={provider.iconUrl} alt={provider.name} />
-                  ) : (
-                    <CustomProviderIcon providerId={provider.id} providerName={provider.name} size={32} />
-                  )
-                ) : (
-                  <Image w={32} h={32} src={icons.find((icon) => icon.name === provider.id)?.src} alt={provider.name} />
-                )}
+                <ProviderImageIcon
+                  provider={provider.id}
+                  providerName={provider.name}
+                  isCustom={provider.isCustom}
+                  iconUrl={provider.isCustom === true ? provider.iconUrl : undefined}
+                  size={32}
+                />
 
                 <Text
                   span
